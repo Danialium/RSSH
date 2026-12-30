@@ -103,5 +103,7 @@ flowchart LR
    بررسی دقیق استفاده از سرویس‌های رایگان گوگل (`Google STUN`، `Firebase Spark`، `Cloud Run`)، قابلیت خواب زمستانی `WebSocket` در پلن رایگان `Cloudflare Durable Objects` و شبکه‌های عمومی رایگان `Iroh / DHT` بدون نیاز به کارت اعتباری یا سرور مجازی.
 6. **سند [06-multi-transport-free-architecture.md](./06-multi-transport-free-architecture.md) — نتایج بنچمارک عملی شبکه و معماری نهایی سه‌موتوره رایگان**:
    گزارش تست زنده تاخیر و دسترس‌پذیری روی شبکه واقعی و طراحی دقیق سه موتور منتخب برنامه نهایی (`Direct LAN/P2P`، `Cloudflare Hibernated WSS :443` با پینگ ۱۰۴ میلی‌ثانیه و `Zero-Signup Binary MQTT-WSS / Port-443 Pool` با پینگ ۱۱۸ میلی‌ثانیه و مخفی‌سازی رمزنگاری‌شده کانال).
+7. **سند [07-usage-and-cross-os-guide.md](./07-usage-and-cross-os-guide.md) — راهنمای عملیاتی ساخت، اجرا و اتصال بین ویندوز و لینوکس**:
+   دستورالعمل گام‌به‌گام کامپایل، راه‌اندازی در ۳۰ ثانیه در هر ۴ ترکیب (`Windows ↔ Linux`، `Linux ↔ Linux` و `Windows ↔ Windows`)، انتقال فایل با `SCP/SFTP`، استفاده در `VS Code Remote-SSH` و استقرار ورکر رایگان کلودفلر.
 
 </div>
