@@ -35,6 +35,9 @@ type Server struct {
 }
 
 func NewServer(store *identity.Store, opts Options) (*Server, error) {
+	if opts.NoAuthWithNetKey && (strings.TrimSpace(store.Config.NetKey) == "" || store.Config.NetKey == identity.DefaultNetKey) {
+		return nil, fmt.Errorf("--no-auth requires a custom secret --net-key (the default network key is public)")
+	}
 	signer, err := ssh.NewSignerFromKey(store.PrivKey)
 	if err != nil {
 		return nil, fmt.Errorf("ssh host key signer: %w", err)

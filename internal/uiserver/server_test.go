@@ -75,6 +75,42 @@ func httpJSON(t *testing.T, method, rawURL, token string, body any) (int, map[st
 	return res.StatusCode, out
 }
 
+func TestUIListenLoopbackOnlyAndSecurityHeaders(t *testing.T) {
+	store, err := identity.LoadOrInit(t.TempDir())
+	if err != nil {
+		t.Fatalf("LoadOrInit: %v", err)
+	}
+	for _, addr := range []string{"0.0.0.0:0", ":0", "192.168.1.10:0"} {
+		if srv, startErr := Start(Options{Store: store, Version: "test", Listen: addr}); startErr == nil {
+			srv.Shutdown()
+			t.Fatalf("Start(%q) succeeded, want loopback-only error", addr)
+		}
+	}
+	srv, err := Start(Options{Store: store, Version: "test", Listen: "127.0.0.1:0"})
+	if err != nil {
+		t.Fatalf("Start loopback: %v", err)
+	}
+	defer srv.Shutdown()
+	res, err := http.Get(srv.BaseURL() + "/")
+	if err != nil {
+		t.Fatalf("GET /: %v", err)
+	}
+	_ = res.Body.Close()
+	if res.Header.Get("X-Frame-Options") != "DENY" || res.Header.Get("X-Content-Type-Options") != "nosniff" ||
+		res.Header.Get("Referrer-Policy") != "no-referrer" {
+		t.Fatalf("missing security headers: %v", res.Header)
+	}
+	tok := srv.Token()
+	apiRes, err := http.Get(srv.BaseURL() + "/api/state?token=" + tok)
+	if err != nil {
+		t.Fatalf("GET state: %v", err)
+	}
+	_ = apiRes.Body.Close()
+	if apiRes.Header.Get("Cache-Control") != "no-store" {
+		t.Fatalf("API Cache-Control = %q, want no-store", apiRes.Header.Get("Cache-Control"))
+	}
+}
+
 func TestUIStateConfigKeysAndStaticAssets(t *testing.T) {
 	loginEnabled := false
 	srv, store := newTestServer(t, func(o *Options) {
@@ -88,6 +124,26 @@ func TestUIStateConfigKeysAndStaticAssets(t *testing.T) {
 	code, _ := httpJSON(t, "GET", base+"/api/state", "", nil)
 	if code != http.StatusUnauthorized {
 		t.Fatalf("state without token: got %d, want 401", code)
+	}
+	// State-changing requests must not accept the token in the query string.
+	code, _ = httpJSON(t, "POST", base+"/api/agent/stop?token="+tok, "", nil)
+	if code != http.StatusUnauthorized {
+		t.Fatalf("POST with query token: got %d, want 401", code)
+	}
+	// Cross-origin browser requests are rejected even with a valid token.
+	originReq, err := http.NewRequest("GET", base+"/api/state", nil)
+	if err != nil {
+		t.Fatalf("NewRequest: %v", err)
+	}
+	originReq.Header.Set("X-Rssh-Token", tok)
+	originReq.Header.Set("Origin", "http://evil.example")
+	originRes, err := http.DefaultClient.Do(originReq)
+	if err != nil {
+		t.Fatalf("origin request: %v", err)
+	}
+	_ = originRes.Body.Close()
+	if originRes.StatusCode != http.StatusForbidden {
+		t.Fatalf("cross-origin state request: got %d, want 403", originRes.StatusCode)
 	}
 	code, state := httpJSON(t, "GET", base+"/api/state", tok, nil)
 	if code != http.StatusOK {
@@ -128,8 +184,17 @@ func TestUIStateConfigKeysAndStaticAssets(t *testing.T) {
 		t.Fatalf("ui launchAtLogin not reported: %+v", state["ui"])
 	}
 
-	// Authorized keys add/list/remove.
-	code, _ = httpJSON(t, "POST", base+"/api/keys/add", tok, map[string]any{"key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAITest user@test"})
+	// Authorized keys add/list/remove. Invalid keys are rejected.
+	code, _ = httpJSON(t, "POST", base+"/api/keys/add", tok, map[string]any{"key": "not-a-valid-key"})
+	if code != http.StatusBadRequest {
+		t.Fatalf("invalid key add: got %d, want 400", code)
+	}
+	sshPub, err := ssh.NewPublicKey(store.PubKey)
+	if err != nil {
+		t.Fatalf("ssh.NewPublicKey: %v", err)
+	}
+	pubLine := strings.TrimSpace(string(ssh.MarshalAuthorizedKey(sshPub)))
+	code, _ = httpJSON(t, "POST", base+"/api/keys/add", tok, map[string]any{"key": pubLine})
 	if code != http.StatusOK {
 		t.Fatalf("keys add: %d", code)
 	}

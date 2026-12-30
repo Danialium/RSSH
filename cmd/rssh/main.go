@@ -658,6 +658,9 @@ func runRelay(args []string) {
 	_ = fs.Parse(args)
 
 	fmt.Printf("RSSH Blind WebSocket Relay listening on %s (Cloudflare-compatible protocol)\n", *listen)
+	if *token == "" {
+		fmt.Println("WARNING: no --token set; anyone who knows a Device ID can register as host or connect through this relay.")
+	}
 	if err := transport.ServeRelay(context.Background(), *listen, *token); err != nil {
 		fmt.Fprintf(os.Stderr, "Relay error: %v\n", err)
 		os.Exit(1)

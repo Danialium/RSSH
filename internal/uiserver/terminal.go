@@ -53,6 +53,9 @@ func sameOrigin(r *http.Request) bool {
 	if err != nil {
 		return false
 	}
+	if u.Scheme != "http" {
+		return false
+	}
 	return strings.EqualFold(u.Host, r.Host)
 }
 
@@ -64,7 +67,7 @@ func (s *Server) handleTerminalWS(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	q := r.URL.Query()
-	if q.Get("token") != s.token {
+	if !tokensEqual(q.Get("token"), s.token) {
 		writeErr(w, http.StatusUnauthorized, "unauthorized")
 		return
 	}

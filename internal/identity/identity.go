@@ -42,6 +42,11 @@ type Store struct {
 	knownDevices map[string]string // normalizedDeviceID -> publicKeyHex
 }
 
+// DefaultNetKey is the built-in shared network key used by fresh installations.
+// It is public and only provides zero-config grouping; users who need real
+// network isolation or want to use --no-auth must set their own secret --net-key.
+const DefaultNetKey = "rssh-default-global-net-v1"
+
 var DefaultMQTTBrokers = []string{
 	"wss://broker.hivemq.com:8884/mqtt",
 }
@@ -110,7 +115,7 @@ func LoadOrInit(dir string) (*Store, error) {
 		cfg.AccessToken = generateAccessToken()
 	}
 	if cfg.NetKey == "" {
-		cfg.NetKey = "rssh-default-global-net-v1"
+		cfg.NetKey = DefaultNetKey
 	}
 	if len(cfg.MQTTBrokers) == 0 {
 		cfg.MQTTBrokers = append([]string(nil), DefaultMQTTBrokers...)

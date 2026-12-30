@@ -3,6 +3,7 @@ package uiserver
 import (
 	"context"
 	"crypto/rand"
+	"crypto/subtle"
 	"embed"
 	"encoding/hex"
 	"encoding/json"
@@ -17,6 +18,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"golang.org/x/crypto/ssh"
 
 	"rssh/internal/agent"
 	"rssh/internal/identity"
@@ -103,6 +106,9 @@ func Start(opts Options) (*Server, error) {
 		OnLog:            s.addLog,
 	})
 
+	if err := validateLoopbackListen(opts.Listen); err != nil {
+		return nil, err
+	}
 	ln, err := net.Listen("tcp", opts.Listen)
 	if err != nil {
 		return nil, fmt.Errorf("listen UI: %w", err)
@@ -111,7 +117,12 @@ func Start(opts Options) (*Server, error) {
 
 	mux := http.NewServeMux()
 	s.routes(mux)
-	s.http = &http.Server{Handler: mux}
+	s.http = &http.Server{
+		Handler:           securityHeaders(mux),
+		ReadHeaderTimeout: 5 * time.Second,
+		IdleTimeout:       60 * time.Second,
+		MaxHeaderBytes:    1 << 20,
+	}
 	go func() {
 		_ = s.http.Serve(ln)
 	}()
@@ -256,13 +267,56 @@ func (s *Server) routes(mux *http.ServeMux) {
 	mux.HandleFunc("/ws/term", s.handleTerminalWS)
 }
 
+// validateLoopbackListen enforces that the local dashboard never binds to a
+// network interface. Only loopback hosts are accepted so the unencrypted HTTP
+// dashboard and its bearer token can never be exposed to the LAN or internet.
+func validateLoopbackListen(addr string) error {
+	host, _, err := net.SplitHostPort(addr)
+	if err != nil {
+		return fmt.Errorf("invalid UI listen address %q: %w", addr, err)
+	}
+	host = strings.TrimSpace(host)
+	if strings.EqualFold(host, "localhost") {
+		return nil
+	}
+	ip := net.ParseIP(strings.Trim(host, "[]"))
+	if ip == nil || !ip.IsLoopback() {
+		return fmt.Errorf("UI listen address %q must be a loopback address (127.0.0.1, ::1, or localhost)", addr)
+	}
+	return nil
+}
+
+// securityHeaders adds baseline hardening headers to every dashboard response.
+func securityHeaders(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		h := w.Header()
+		h.Set("X-Content-Type-Options", "nosniff")
+		h.Set("X-Frame-Options", "DENY")
+		h.Set("Referrer-Policy", "no-referrer")
+		if strings.HasPrefix(r.URL.Path, "/api/") {
+			h.Set("Cache-Control", "no-store")
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+func tokensEqual(got, want string) bool {
+	return subtle.ConstantTimeCompare([]byte(got), []byte(want)) == 1
+}
+
 func (s *Server) requireAuth(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
+		if origin := strings.TrimSpace(r.Header.Get("Origin")); origin != "" && !sameOrigin(r) {
+			writeErr(w, http.StatusForbidden, "invalid origin")
+			return
+		}
 		tok := r.Header.Get("X-Rssh-Token")
-		if tok == "" {
+		// Query tokens are kept only for GET downloads/navigation; state-changing
+		// requests must carry the custom header (which cross-origin forms cannot set).
+		if tok == "" && r.Method == http.MethodGet {
 			tok = r.URL.Query().Get("token")
 		}
-		if tok != s.token {
+		if !tokensEqual(tok, s.token) {
 			writeErr(w, http.StatusUnauthorized, "unauthorized")
 			return
 		}
@@ -474,6 +528,7 @@ func (s *Server) handleConnect(w http.ResponseWriter, r *http.Request) {
 		Password  string `json:"password"`
 		Transport string `json:"transport"`
 	}
+	r.Body = http.MaxBytesReader(w, r.Body, 64<<10)
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeErr(w, http.StatusBadRequest, "invalid JSON")
 		return
@@ -521,6 +576,7 @@ func (s *Server) handleDisconnect(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		ID string `json:"id"`
 	}
+	r.Body = http.MaxBytesReader(w, r.Body, 64<<10)
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeErr(w, http.StatusBadRequest, "invalid JSON")
 		return
@@ -565,6 +621,7 @@ func (s *Server) handleKeyAdd(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Key string `json:"key"`
 	}
+	r.Body = http.MaxBytesReader(w, r.Body, 256<<10)
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeErr(w, http.StatusBadRequest, "invalid JSON")
 		return
@@ -577,12 +634,29 @@ func (s *Server) handleKeyAdd(w http.ResponseWriter, r *http.Request) {
 	if raw, err := os.ReadFile(key); err == nil && len(raw) > 0 {
 		key = strings.TrimSpace(string(raw))
 	}
+	// Only accept syntactically valid OpenSSH public-key lines.
+	var keyLines []string
+	for _, line := range strings.Split(key, "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		if _, _, _, _, err := ssh.ParseAuthorizedKey([]byte(line)); err != nil {
+			writeErr(w, http.StatusBadRequest, "invalid SSH public key")
+			return
+		}
+		keyLines = append(keyLines, line)
+	}
+	if len(keyLines) == 0 {
+		writeErr(w, http.StatusBadRequest, "empty key")
+		return
+	}
 	f, err := os.OpenFile(s.store.AuthorizedKeysPath(), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0600)
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	_, err = fmt.Fprintln(f, key)
+	_, err = fmt.Fprintln(f, strings.Join(keyLines, "\n"))
 	_ = f.Close()
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, err.Error())
@@ -599,6 +673,7 @@ func (s *Server) handleKeyRemove(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Index int `json:"index"`
 	}
+	r.Body = http.MaxBytesReader(w, r.Body, 64<<10)
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeErr(w, http.StatusBadRequest, "invalid JSON")
 		return
@@ -628,6 +703,7 @@ func (s *Server) handleKnownForget(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		ID string `json:"id"`
 	}
+	r.Body = http.MaxBytesReader(w, r.Body, 64<<10)
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeErr(w, http.StatusBadRequest, "invalid JSON")
 		return
