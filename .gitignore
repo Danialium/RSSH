@@ -1,0 +1,25 @@
+# Local keys, identity & runtime state
+.rssh/
+*.key
+*.pem
+id_ed25519*
+
+# Build artifacts & dependencies
+target/
+dist/
+build/
+bin/
+*.exe
+*.dll
+*.so
+*.dylib
+node_modules/
+__pycache__/
+*.pyc
+.venv/
+
+# Environment & OS files
+.env
+.env.*
+.DS_Store
+Thumbs.db
