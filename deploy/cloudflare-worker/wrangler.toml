@@ -1,0 +1,13 @@
+name = "rssh-relay"
+main = "worker.js"
+compatibility_date = "2026-01-01"
+
+# 100% Free Plan Compatible (SQLite-backed Durable Objects with WebSocket Hibernation)
+[durable_objects]
+bindings = [
+  { name = "RSSH_BROKER", class_name = "RsshBroker" }
+]
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["RsshBroker"]

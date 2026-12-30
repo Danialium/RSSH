@@ -18,11 +18,13 @@
 | **امنیت حافظه و پایداری طولانی‌مدت (`24/7 Daemon`)** | تضمین ایمنی حافظه در زمان کامپایل (بدون نشت یا `Buffer Overflow`) | امن در برابر سرریز بافر (اما با وقفه‌های کوچک `GC`) | حساس به خطاهای مدیریت حافظه در کدهای شبکه‌ای در معرض اینترنت |
 | **کامپایل متقاطع (`Cross-Compilation`)** | عالی با `cargo-zigbuild` یا `cross` برای `musl` و `Windows` | بی‌رقیب و آنی (`GOOS=... GOARCH=... go build`) | نیازمند زنجیره ابزار (`Toolchain`) جداگانه برای هر معماری |
 
-### جمع‌بندی انتخاب پشته فناوری
+### جمع‌بندی نهایی و تصمیم اجرایی پشته فناوری (منبع واحد حقیقت)
 
-- **انتخاب بهینه برای عملکرد بالا، مصرف رم ناچیز روی امبدد و امنیت بالا: زبان `Rust` با حداقل وابستگی**!
-  با تنظیم پروفایل کامپایل استاتیک (`x86_64-unknown-linux-musl`، `aarch64-unknown-linux-musl`، `armv7-unknown-linux-musleabihf` و `x86_64-pc-windows-msvc`)، می‌توانیم یک فایل اجرایی ۲ تا ۳ مگابایتی بسازیم که روی قدیمی‌ترین بردهای لینوکسی و جدیدترین ویندوزها بدون حتی یک فایل `.dll` یا `.so` خارجی اجرا می‌شود و در حالت آماده‌باش کمتر از ۴ مگابایت رم مصرف می‌کند.
-- **نکته مهم معماری پروتکل**: از آنجا که پروتکل سیمی (`Wire Protocol`) را استاندارد و مستقل از زبان تعریف می‌کنیم، حتی اگر روزی یک میکروکنترلر لینوکسی فوق‌محدود (مثلاً با ۱۶ مگابایت رم کل و معماری خاص) داشته باشیم که روی آن `Dropbear` از قبل نصب است، می‌توانیم کلاینت پل‌زننده (`Bridge-Only Agent`) آن را در کمتر از ۸۰۰ خط کد خالص `C` بنویسیم تا به همان سرور `Broker/Relay` متصل شود!
+- **انتخاب قطعی برای پیاده‌سازی چندسکویی (`Windows ↔ Linux` در هر چهار جهت اتصال): زبان `Go` با کامپایل استاتیک (`CGO_ENABLED=0`)**!
+  1. **تولید همزمان باینری بدون وابستگی برای ویندوز و لینوکس**: با غیرفعال کردن `CGO`، از روی یک سیستم واحد می‌توان بدون نیاز به زنجیره لینکدِی خارجی، خروجی استاتیک `windows/amd64`، `linux/amd64`، `linux/arm64` و `linux/arm` ساخت که روی هر سیستم‌عاملی با کپی کردن یک فایل اجرا می‌شود.
+  2. **حداکثر کارایی شبکه و حداقل مطلق وابستگی**: تمام پروتکل‌های لایه انتقال (`TLS 1.3`، `RFC-6455 WebSocket`، قاب‌بندی باینری `MQTT v3.1.1`، کشف مستقیم `LAN` و `STUN`) با کتابخانه استاندارد خود `Go` پیاده‌سازی می‌شوند و تنها وابستگی رمزنگاری، پکیج رسمی تیم گوگل (`golang.org/x/crypto` برای `SSHv2` و `ChaCha20-Poly1305` مجهز به شتاب‌دهنده اسمبلی پردازنده) به همراه `golang.org/x/sys` است.
+  3. **ترمینال بومی دوسیستم‌عامله**: پیاده‌سازی مستقیم `Win32 ConPTY` در ویندوز و `/dev/ptmx` در لینوکس به همراه زیرسیستم داخلی `SCP` و `SFTP v3` تضمین می‌کند که اتصال `Linux ↔ Linux`، `Linux ↔ Windows`، `Windows ↔ Linux` و `Windows ↔ Windows` بدون نیاز به نصب `sshd` روی مقصد با کامل‌ترین امکانات کار کند.
+  4. **ملاحظات بردهای میکرو**: حجم باینری استاتیک `Go` با پرچم `-ldflags="-s -w"` حدود ۶ تا ۹ مگابایت است که برای تمامی کامپیوترها، سرورها و بردهای لینوکس امبدد مدرن (`Raspberry Pi` و بردهای صنعتی) ایده‌آل است؛ و به دلیل استاندارد بودن پروتکل سیمی (`Wire Protocol`)، امکان نوشتن کلاینت پل‌زننده `C/Rust` برای میکروبردهای زیر ۳۲ مگابایت رم در آینده کاملاً باز می‌ماند.
 
 ## بخش دوم: طراحی پروتکل باینری سبک (`Lightweight Wire Protocol`)
 
@@ -69,14 +71,17 @@
 
 ```
 SSH Remote/
-├── Cargo.toml                  # Workspace root (shared LTO & size optimizations)
-├── crates/
-│   ├── rssh-proto/             # Zero-bloat binary wire framing, ID encoding & Noise E2EE wrapper
-│   ├── rssh-pty/               # Cross-platform PTY engine (Linux openpty + Windows ConPTY)
-│   ├── rssh-agent/             # Target host daemon (Outbound multiplexer + Embedded SSHv2 + Local Bridge)
-│   ├── rssh-client/            # Operator CLI (`rssh dial <ID>` for OpenSSH ProxyCommand + `rssh setup`)
-│   └── rssh-server/            # Self-hosted lightweight Broker + Blind Relay (:443 TLS + UDP STUN)
-└── doc/                        # Technical architecture & engineering specifications
+├── go.mod                          # Go module root (CGO_ENABLED=0 static builds)
+├── cmd/rssh/                       # Unified single binary (`agent`, `dial`, `ssh`, `setup`, `relay`)
+├── internal/
+│   ├── identity/                   # Ed25519 keypair, deterministic 9-digit ID & local config store
+│   ├── e2ee/                       # Layer-1 E2EE tunnel (X25519 + Ed25519 + HKDF + ChaCha20-Poly1305)
+│   ├── ws/                         # Zero-dependency RFC-6455 TLS 1.3 WebSocket client & server upgrader
+│   ├── transport/                  # Tri-Engine transports (Direct LAN/STUN, Cloudflare WSS, MQTT/Nostr WSS)
+│   ├── pty/                        # Cross-platform native PTY (Linux /dev/ptmx + Windows Win32 ConPTY)
+│   └── sshd/                       # Embedded SSHv2 server (Shell, Exec, SCP, SFTP v3, Port Forwarding & Local Bridge)
+├── deploy/cloudflare-worker/       # Free-tier Cloudflare Durable Object Hibernated WSS Relay
+└── doc/                            # Technical architecture & engineering specifications
 ```
 
 </div>
