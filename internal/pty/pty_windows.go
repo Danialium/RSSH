@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"runtime"
 	"strings"
 	"sync"
 	"syscall"
@@ -147,6 +148,12 @@ func Start(commandLine string, cols, rows uint16, env []string, workDir string) 
 
 	var siEx startupInfoEx
 	siEx.StartupInfo.Cb = uint32(unsafe.Sizeof(siEx))
+	// Explicitly clear inherited non-console stdio pipes (critical when agent runs headless/background!)
+	// so Windows binds the child process directly to the new ConPTY pseudo-console handles.
+	siEx.StartupInfo.Flags = syscall.STARTF_USESTDHANDLES
+	siEx.StartupInfo.StdInput = 0
+	siEx.StartupInfo.StdOutput = 0
+	siEx.StartupInfo.StdErr = 0
 	siEx.AttributeList = uintptr(unsafe.Pointer(&attrBuf[0]))
 
 	cmdUTF16, err := syscall.UTF16PtrFromString(commandLine)
@@ -161,11 +168,11 @@ func Start(commandLine string, cols, rows uint16, env []string, workDir string) 
 		dirPtr, _ = syscall.UTF16PtrFromString(workDir)
 	}
 
+	var envBlock []uint16
 	var envBlockPtr uintptr
 	if len(env) > 0 {
-		block := encodeUTF16EnvBlock(env)
-		envBlockPtr = uintptr(unsafe.Pointer(&block[0]))
-		_ = block
+		envBlock = encodeUTF16EnvBlock(env)
+		envBlockPtr = uintptr(unsafe.Pointer(&envBlock[0]))
 	}
 
 	var pi syscall.ProcessInformation
@@ -182,6 +189,11 @@ func Start(commandLine string, cols, rows uint16, env []string, workDir string) 
 		uintptr(unsafe.Pointer(&siEx)),
 		uintptr(unsafe.Pointer(&pi)),
 	)
+	runtime.KeepAlive(cmdUTF16)
+	runtime.KeepAlive(dirPtr)
+	runtime.KeepAlive(envBlock)
+	runtime.KeepAlive(&siEx)
+	runtime.KeepAlive(attrBuf)
 
 	// Child now owns its ConPTY pipe ends; close parent copies so EOF propagates when child exits.
 	_ = syscall.CloseHandle(ptyInRead)
