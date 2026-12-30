@@ -96,7 +96,9 @@ func (l *LANListener) Endpoints() []string {
 			}
 		}
 	}
-	eps = append(eps, net.JoinHostPort("127.0.0.1", strconv.Itoa(l.port)))
+	// Do not advertise 127.0.0.1: a remote client would dial its OWN loopback
+	// (possibly another local service/agent) instead of this host. Same-machine
+	// peers discover each other through the UDP loopback probe above.
 	return eps
 }
 

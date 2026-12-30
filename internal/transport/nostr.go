@@ -308,29 +308,30 @@ func (l *NostrHostListener) runSingleRelay(relayURL string, primary bool, outCh 
 }
 
 // DialNostr dials a target Device ID over Port-443 Nostr WSS relay pool.
-func DialNostr(ctx context.Context, relays []string, netKey, targetID string, allowLANUpgrade bool) (net.Conn, string, error) {
+// It returns the relayed stream, engine name, and optional host LAN endpoints advertised by SYNACK.
+func DialNostr(ctx context.Context, relays []string, netKey, targetID string) (net.Conn, string, string, error) {
 	if len(relays) == 0 {
 		relays = identity.DefaultNostrRelays
 	}
 	norm := identity.NormalizeID(targetID)
 	var lastErr error
 	for _, rURL := range relays {
-		c, eng, err := dialSingleNostr(ctx, rURL, netKey, norm, allowLANUpgrade)
+		c, eng, lan, err := dialSingleNostr(ctx, rURL, netKey, norm)
 		if err == nil {
-			return c, eng, nil
+			return c, eng, lan, nil
 		}
 		lastErr = err
 	}
 	if lastErr == nil {
 		lastErr = errors.New("no nostr relays configured")
 	}
-	return nil, "", lastErr
+	return nil, "", "", lastErr
 }
 
-func dialSingleNostr(ctx context.Context, relayURL, netKey, normTarget string, allowLANUpgrade bool) (net.Conn, string, error) {
+func dialSingleNostr(ctx context.Context, relayURL, netKey, normTarget string) (net.Conn, string, string, error) {
 	nc, err := dialNostr(ctx, relayURL)
 	if err != nil {
-		return nil, "", err
+		return nil, "", "", err
 	}
 	var sidBuf [2]byte
 	_, _ = rand.Read(sidBuf[:])
@@ -374,7 +375,7 @@ func dialSingleNostr(ctx context.Context, relayURL, netKey, normTarget string, a
 		}
 	}); err != nil {
 		_ = nc.Close()
-		return nil, "", err
+		return nil, "", "", err
 	}
 
 	time.Sleep(120 * time.Millisecond) // Let REQ settle on relay before firing SYN
@@ -383,7 +384,7 @@ func dialSingleNostr(ctx context.Context, relayURL, netKey, normTarget string, a
 	inboxTag := blindNostrTag(netKey, normTarget, time.Now().Unix()/3600)
 	if err := nc.PublishTag(inboxTag, synPkt); err != nil {
 		_ = nc.Close()
-		return nil, "", err
+		return nil, "", "", err
 	}
 
 	tOut := time.NewTimer(8 * time.Second)
@@ -393,20 +394,14 @@ func dialSingleNostr(ctx context.Context, relayURL, netKey, normTarget string, a
 	case ack = <-synAckCh:
 	case <-tOut.C:
 		_ = nc.Close()
-		return nil, "", fmt.Errorf("device %s did not respond on Nostr WSS :443", identity.FormatID(normTarget))
+		return nil, "", "", fmt.Errorf("device %s did not respond on Nostr WSS :443", identity.FormatID(normTarget))
 	case <-ctx.Done():
 		_ = nc.Close()
-		return nil, "", ctx.Err()
+		return nil, "", "", ctx.Err()
 	}
 
-	if allowLANUpgrade && ack.LAN != "" {
-		if lanConn, lErr := TryDialEndpoints(ctx, ack.LAN, 200*time.Millisecond); lErr == nil {
-			_ = nc.PublishTag(c2hTag, encodePacket(packetHdr{Type: pktFIN, SessionID: sid}, nil))
-			_ = nc.Close()
-			return lanConn, "lan(nostr-signaled)", nil
-		}
-	}
-
+	// Keep the relayed Nostr stream as a live fallback; the caller validates any
+	// direct LAN upgrade with an E2EE handshake before discarding this session.
 	streamMu.Lock()
 	pConn = newPacketStreamConn(
 		sid,
@@ -422,7 +417,7 @@ func dialSingleNostr(ctx context.Context, relayURL, netKey, normTarget string, a
 	for _, p := range buf {
 		pConn.FeedPacket(p)
 	}
-	return pConn, "nostr-wss:443", nil
+	return pConn, "nostr-wss:443", ack.LAN, nil
 }
 
 func blindNostrTag(netKey, normID string, hourSlot int64) string {

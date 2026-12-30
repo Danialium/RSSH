@@ -407,7 +407,8 @@ func (l *MQTTHostListener) runBrokerSession(brokerURL string, primary bool, outC
 }
 
 // DialMQTT connects to a target Device ID over Zero-Signup Binary MQTT-WSS (~118ms RTT).
-func DialMQTT(ctx context.Context, brokers []string, netKey, targetID string, allowLANUpgrade bool) (net.Conn, string, error) {
+// It returns the relayed stream, engine name, and optional host LAN endpoints advertised by SYNACK.
+func DialMQTT(ctx context.Context, brokers []string, netKey, targetID string) (net.Conn, string, string, error) {
 	if len(brokers) == 0 {
 		brokers = identity.DefaultMQTTBrokers
 	}
@@ -415,22 +416,22 @@ func DialMQTT(ctx context.Context, brokers []string, netKey, targetID string, al
 	var lastErr error
 
 	for _, bURL := range brokers {
-		c, eng, err := dialSingleMQTTBroker(ctx, bURL, netKey, norm, allowLANUpgrade)
+		c, eng, lan, err := dialSingleMQTTBroker(ctx, bURL, netKey, norm)
 		if err == nil {
-			return c, eng, nil
+			return c, eng, lan, nil
 		}
 		lastErr = err
 	}
 	if lastErr == nil {
 		lastErr = errors.New("no MQTT brokers configured")
 	}
-	return nil, "", lastErr
+	return nil, "", "", lastErr
 }
 
-func dialSingleMQTTBroker(ctx context.Context, brokerURL, netKey, normTarget string, allowLANUpgrade bool) (net.Conn, string, error) {
+func dialSingleMQTTBroker(ctx context.Context, brokerURL, netKey, normTarget string) (net.Conn, string, string, error) {
 	mc, err := dialMQTT(ctx, brokerURL)
 	if err != nil {
-		return nil, "", err
+		return nil, "", "", err
 	}
 
 	var sidBuf [2]byte
@@ -478,7 +479,7 @@ func dialSingleMQTTBroker(ctx context.Context, brokerURL, netKey, normTarget str
 	subCancel()
 	if err != nil {
 		_ = mc.Close()
-		return nil, "", err
+		return nil, "", "", err
 	}
 
 	synBody, _ := json.Marshal(mqttSynPayload{C2H: c2hTopic, H2C: h2cTopic})
@@ -492,7 +493,7 @@ func dialSingleMQTTBroker(ctx context.Context, brokerURL, netKey, normTarget str
 
 	if err := mc.Publish(inboxNow, synPkt); err != nil {
 		_ = mc.Close()
-		return nil, "", err
+		return nil, "", "", err
 	}
 
 	// Retry SYN once after 1.5s if no immediate response (handles transient packet loss)
@@ -511,23 +512,15 @@ func dialSingleMQTTBroker(ctx context.Context, brokerURL, netKey, normTarget str
 			_ = mc.Publish(inboxNow, synPkt)
 		case <-timeoutTimer.C:
 			_ = mc.Close()
-			return nil, "", fmt.Errorf("device %s did not respond on MQTT-WSS", identity.FormatID(normTarget))
+			return nil, "", "", fmt.Errorf("device %s did not respond on MQTT-WSS", identity.FormatID(normTarget))
 		case <-ctx.Done():
 			_ = mc.Close()
-			return nil, "", ctx.Err()
+			return nil, "", "", ctx.Err()
 		}
 	}
 
-	// Opportunistic <1ms Direct LAN Jump if both peers are on the same local network!
-	if allowLANUpgrade && ackPayload.LAN != "" {
-		if lanConn, lErr := TryDialEndpoints(ctx, ackPayload.LAN, 200*time.Millisecond); lErr == nil {
-			// Politely close unused MQTT session on host
-			_ = mc.Publish(c2hTopic, encodePacket(packetHdr{Type: pktFIN, SessionID: sid}, nil))
-			_ = mc.Close()
-			return lanConn, "lan(mqtt-signaled)", nil
-		}
-	}
-
+	// Keep the relayed MQTT stream as a live fallback; the caller validates any
+	// direct LAN upgrade with an E2EE handshake before discarding this session.
 	streamMu.Lock()
 	pConn = newPacketStreamConn(
 		sid,
@@ -543,7 +536,7 @@ func dialSingleMQTTBroker(ctx context.Context, brokerURL, netKey, normTarget str
 	for _, pkt := range buffered {
 		pConn.FeedPacket(pkt)
 	}
-	return pConn, "mqtt-wss", nil
+	return pConn, "mqtt-wss", ackPayload.LAN, nil
 }
 
 // blindMQTTInboxTopic computes HMAC-SHA256(netKey, id || hourSlot) so public brokers never see Device IDs.

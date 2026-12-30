@@ -192,10 +192,11 @@ func (l *CFHostListener) acceptPipe(regID, sid string, hdrs map[string]string, o
 	}
 }
 
-// DialCF connects to a target Device ID via Cloudflare Edge Worker (and upgrades to <1ms Direct LAN if reachable).
-func DialCF(ctx context.Context, baseURL, token, targetID string, allowLANUpgrade bool) (net.Conn, string, error) {
+// DialCF connects to a target Device ID via Cloudflare Edge Worker.
+// It returns the relayed stream, engine name, and optional host LAN endpoints advertised by RINGING.
+func DialCF(ctx context.Context, baseURL, token, targetID string) (net.Conn, string, string, error) {
 	if strings.TrimSpace(baseURL) == "" {
-		return nil, "", errors.New("cloudflare worker URL not configured")
+		return nil, "", "", errors.New("cloudflare worker URL not configured")
 	}
 	norm := identity.NormalizeID(targetID)
 	sid := randHex(12)
@@ -206,7 +207,7 @@ func DialCF(ctx context.Context, baseURL, token, targetID string, allowLANUpgrad
 		"sid":  sid,
 	})
 	if err != nil {
-		return nil, "", err
+		return nil, "", "", err
 	}
 
 	hdrs := map[string]string{}
@@ -216,16 +217,17 @@ func DialCF(ctx context.Context, baseURL, token, targetID string, allowLANUpgrad
 
 	cws, err := ws.Dial(ctx, u, ws.DialOptions{Headers: hdrs, Timeout: 12 * time.Second})
 	if err != nil {
-		return nil, "", err
+		return nil, "", "", err
 	}
 
 	deadline := time.Now().Add(12 * time.Second)
 	_ = cws.SetReadDeadline(deadline)
+	hostLAN := ""
 	for {
 		op, data, rErr := cws.ReadMessage()
 		if rErr != nil {
 			_ = cws.Close()
-			return nil, "", fmt.Errorf("cf relay handshake failed: %w", rErr)
+			return nil, "", "", fmt.Errorf("cf relay handshake failed: %w", rErr)
 		}
 		if op != ws.OpText && op != ws.OpBinary {
 			continue
@@ -234,15 +236,12 @@ func DialCF(ctx context.Context, baseURL, token, targetID string, allowLANUpgrad
 		if jErr := json.Unmarshal(data, &msg); jErr != nil {
 			continue
 		}
-		if msg.Type == "RINGING" && allowLANUpgrade && msg.HostLAN != "" {
-			if lanConn, lErr := TryDialEndpoints(ctx, msg.HostLAN, 220*time.Millisecond); lErr == nil {
-				_ = cws.Close()
-				return lanConn, "lan(cf-signaled)", nil
-			}
+		if msg.Type == "RINGING" && msg.HostLAN != "" {
+			hostLAN = msg.HostLAN
 		}
 		if msg.Type == "READY" {
 			_ = cws.SetReadDeadline(time.Time{})
-			return ws.NewStreamAdapter(cws), "cf-wss", nil
+			return ws.NewStreamAdapter(cws), "cf-wss", hostLAN, nil
 		}
 	}
 }

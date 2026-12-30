@@ -50,8 +50,18 @@ type Conn struct {
 
 // HandshakeClient executes Layer-1 E2EE mutual handshake as the dialing SSH client.
 func HandshakeClient(raw net.Conn, store *identity.Store, targetID string, netKey string) (*Conn, error) {
+	return HandshakeClientTimeout(raw, store, targetID, netKey, 15*time.Second)
+}
+
+// HandshakeClientTimeout is HandshakeClient with a custom handshake deadline.
+// A shorter timeout is useful when probing speculative connections (e.g. LAN upgrade)
+// that must fail fast and fall back to the relayed stream.
+func HandshakeClientTimeout(raw net.Conn, store *identity.Store, targetID string, netKey string, timeout time.Duration) (*Conn, error) {
 	normTarget := identity.NormalizeID(targetID)
-	_ = raw.SetDeadline(time.Now().Add(15 * time.Second))
+	if timeout <= 0 {
+		timeout = 15 * time.Second
+	}
+	_ = raw.SetDeadline(time.Now().Add(timeout))
 	defer func() { _ = raw.SetDeadline(time.Time{}) }()
 
 	curve := ecdh.X25519()
