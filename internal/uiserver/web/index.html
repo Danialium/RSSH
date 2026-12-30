@@ -1,0 +1,665 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>RSSH Remote</title>
+  <link rel="icon" type="image/png" href="/assets/icon.png">
+  <link rel="stylesheet" href="/vendor/xterm.css">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+
+<svg xmlns="http://www.w3.org/2000/svg" class="svg-sprite" aria-hidden="true">
+  <symbol id="i-dashboard" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.6"/><rect x="14" y="3" width="7" height="7" rx="1.6"/><rect x="3" y="14" width="7" height="7" rx="1.6"/><rect x="14" y="14" width="7" height="7" rx="1.6"/></symbol>
+  <symbol id="i-terminal" viewBox="0 0 24 24"><rect x="2.5" y="4" width="19" height="16" rx="3"/><path d="m7 9 3.2 3L7 15"/><path d="M12.5 15H17"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5h4l2 2h7A2.5 2.5 0 0 1 21 9.5v7A2.5 2.5 0 0 1 18.5 19h-13A2.5 2.5 0 0 1 3 16.5z"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06-2.83 2.83-.06-.06a1.7 1.7 0 0 0-1.88-.34 1.7 1.7 0 0 0-1.03 1.56V21h-4v-.08A1.7 1.7 0 0 0 8.95 19.36a1.7 1.7 0 0 0-1.88.34l-.06.06-2.83-2.83.06-.06A1.7 1.7 0 0 0 4.58 15 1.7 1.7 0 0 0 3 14H3v-4h.08A1.7 1.7 0 0 0 4.64 8.95a1.7 1.7 0 0 0-.34-1.88l-.06-.06 2.83-2.83.06.06A1.7 1.7 0 0 0 9 4.58 1.7 1.7 0 0 0 10 3h4v.08a1.7 1.7 0 0 0 1.05 1.56 1.7 1.7 0 0 0 1.88-.34l.06-.06 2.83 2.83-.06.06A1.7 1.7 0 0 0 19.42 9 1.7 1.7 0 0 0 21 10h.08v4H21a1.7 1.7 0 0 0-1.6 1z"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6.5A2.5 2.5 0 0 0 13.5 4h-7A2.5 2.5 0 0 0 4 6.5v7A2.5 2.5 0 0 0 6.5 16H8"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-eye-off" viewBox="0 0 24 24"><path d="m3 3 18 18"/><path d="M10.6 5.7A9.8 9.8 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a17.2 17.2 0 0 1-3.2 4M6.2 7.2A17.6 17.6 0 0 0 2.5 12S6 18.5 12 18.5a9.4 9.4 0 0 0 4.4-1.1"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="m8 5 11 7-11 7z"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.9-3M4 5v4h4"/><path d="M4 13a8 8 0 0 0 14.9 3M20 19v-4h-4"/></symbol>
+  <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4M7.5 8.5 12 4l4.5 4.5"/><path d="M4 15v3.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V15"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v12M7.5 11.5 12 16l4.5-4.5"/><path d="M4 15v3.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V15"/></symbol>
+  <symbol id="i-arrow-up" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4l10.5-10.5a2.1 2.1 0 0 0-3-3L5 17v3z"/><path d="m13.5 7.5 3 3"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13M10 11v5M14 11v5"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 4.5 6v5.5c0 4.6 3.1 7.7 7.5 9.5 4.4-1.8 7.5-4.9 7.5-9.5V6z"/><path d="m9 12 2.2 2.2L15.5 10"/></symbol>
+  <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="15" r="3.5"/><path d="m10.5 12.5 8-8M15 8l3 3M18 5l2 2"/></symbol>
+  <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.5 3.8 5.5 3.8 9s-1.3 6.5-3.8 9c-2.5-2.5-3.8-5.5-3.8-9S9.5 5.5 12 3z"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3.5 2.8 19.5h18.4z"/><path d="M12 9.5v4.5M12 17h.01"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/></symbol>
+  <symbol id="i-file-text" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/></symbol>
+  <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="m21 15-5-5L5 20"/></symbol>
+  <symbol id="i-archive" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="5" rx="1.5"/><path d="M5 9v9.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V9M10 13h4"/></symbol>
+  <symbol id="i-code" viewBox="0 0 24 24"><path d="m8 8-4 4 4 4M16 8l4 4-4 4M13.5 5l-3 14"/></symbol>
+  <symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+  <symbol id="i-power" viewBox="0 0 24 24"><path d="M12 3v9"/><path d="M7 6.5a8 8 0 1 0 10 0"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5h.01"/></symbol>
+  <symbol id="i-server" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01M11 7.5h5M11 16.5h5"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="10" rx="2.5"/><path d="M8 10V7.5a4 4 0 0 1 8 0V10"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1.5 1.5"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3A4.5 4.5 0 0 0 11 19.4l1.5-1.5"/></symbol>
+  <symbol id="i-folder-plus" viewBox="0 0 24 24"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5h4l2 2h7A2.5 2.5 0 0 1 21 9.5v7A2.5 2.5 0 0 1 18.5 19h-13A2.5 2.5 0 0 1 3 16.5z"/><path d="M12 11v5M9.5 13.5h5"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+</svg>
+
+<div class="ambient ambient-1"></div>
+<div class="ambient ambient-2"></div>
+
+<div class="app" id="app">
+  <aside class="sidebar" id="sidebar">
+    <div class="brand">
+      <div class="brand-mark"><svg><use href="#i-terminal"></use></svg></div>
+      <div class="brand-text">
+        <strong>RSSH</strong>
+        <span data-i18n="app.tagline">Remote SSH, anywhere</span>
+      </div>
+    </div>
+
+    <nav class="nav" aria-label="Main">
+      <button class="nav-item active" data-view="dashboard" type="button">
+        <svg class="icon"><use href="#i-dashboard"></use></svg><span data-i18n="nav.dashboard">Dashboard</span>
+      </button>
+      <button class="nav-item" data-view="terminal" type="button">
+        <svg class="icon"><use href="#i-terminal"></use></svg><span data-i18n="nav.terminal">Terminal</span>
+        <span class="nav-badge" id="navTermCount" hidden>0</span>
+      </button>
+      <button class="nav-item" data-view="files" type="button">
+        <svg class="icon"><use href="#i-folder"></use></svg><span data-i18n="nav.files">Files</span>
+      </button>
+      <button class="nav-item" data-view="settings" type="button">
+        <svg class="icon"><use href="#i-settings"></use></svg><span data-i18n="nav.settings">Settings</span>
+      </button>
+    </nav>
+
+    <div class="sidebar-spacer"></div>
+
+    <div class="sidebar-status" id="sidebarStatus">
+      <span class="status-dot"></span>
+      <span id="sidebarStatusText">—</span>
+    </div>
+
+    <div class="sidebar-footer">
+      <button class="sidebar-action" id="langToggle" type="button" title="Language">
+        <svg class="icon"><use href="#i-globe"></use></svg>
+        <span id="langToggleLabel">فارسی</span>
+      </button>
+      <div class="sidebar-version">
+        <span data-i18n="sidebar.version">Version</span>
+        <span id="versionLabel">—</span>
+      </div>
+    </div>
+  </aside>
+  <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
+
+  <main class="main">
+    <header class="topbar">
+      <div class="topbar-title">
+        <button class="icon-btn mobile-only" id="mobileMenuBtn" type="button" aria-label="Menu">
+          <svg class="icon"><use href="#i-menu"></use></svg>
+        </button>
+        <div>
+          <h1 id="pageTitle">Dashboard</h1>
+          <p id="pageSubtitle"></p>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <span class="status-pill" id="topAgentPill">
+          <span class="status-dot"></span><span id="topAgentText">—</span>
+        </span>
+        <button class="btn btn-primary" id="topQuickConnect" type="button">
+          <svg class="icon"><use href="#i-plus"></use></svg>
+          <span data-i18n="actions.quickConnect">Quick connect</span>
+        </button>
+      </div>
+    </header>
+
+    <div class="content">
+
+      <!-- ============================= DASHBOARD ============================= -->
+      <section class="view active" id="view-dashboard">
+        <div class="dashboard-grid">
+
+          <article class="card device-card">
+            <div class="card-head">
+              <div class="card-title-wrap">
+                <span class="card-icon accent-indigo"><svg class="icon"><use href="#i-shield"></use></svg></span>
+                <div>
+                  <h2 data-i18n="dashboard.device.title">This device</h2>
+                  <p class="card-sub" data-i18n="dashboard.device.subtitle">Share this ID to receive secure E2EE connections</p>
+                </div>
+              </div>
+              <span class="chip chip-info" id="deviceAliasChip" hidden></span>
+            </div>
+
+            <div class="device-id-block">
+              <span class="field-label" data-i18n="dashboard.device.idLabel">Device ID</span>
+              <div class="device-id-row">
+                <code class="device-id" id="dashDeviceId" dir="ltr">—</code>
+                <button class="icon-btn soft" id="copyDeviceIdBtn" type="button" data-i18n-title="dashboard.device.copyId" title="Copy device ID">
+                  <svg class="icon"><use href="#i-copy"></use></svg>
+                </button>
+              </div>
+              <div class="device-meta-row">
+                <span class="mono-chip" id="dashFingerprint" dir="ltr">—</span>
+                <span class="dot-sep">•</span>
+                <span class="muted" data-i18n="dashboard.device.e2eeLabel">X25519 + ChaCha20-Poly1305</span>
+              </div>
+            </div>
+
+            <div class="secret-row">
+              <div class="secret-main">
+                <span class="field-label" data-i18n="dashboard.device.accessToken">Access token</span>
+                <code class="secret-value" id="dashAccessToken" dir="ltr">••••••••</code>
+              </div>
+              <div class="secret-actions">
+                <button class="icon-btn soft" id="toggleTokenBtn" type="button" data-i18n-title="dashboard.device.showToken" title="Show token">
+                  <svg class="icon"><use href="#i-eye"></use></svg>
+                </button>
+                <button class="icon-btn soft" id="copyTokenBtn" type="button" data-i18n-title="dashboard.device.copyToken" title="Copy token">
+                  <svg class="icon"><use href="#i-copy"></use></svg>
+                </button>
+              </div>
+            </div>
+            <p class="hint" data-i18n="dashboard.device.shareHint">The device ID is public. Keep the access token secret — it is the SSH password for this device.</p>
+          </article>
+
+          <article class="card agent-card">
+            <div class="card-head">
+              <div class="card-title-wrap">
+                <span class="card-icon accent-emerald"><svg class="icon"><use href="#i-server"></use></svg></span>
+                <div>
+                  <h2 data-i18n="dashboard.agent.title">Host agent</h2>
+                  <p class="card-sub" id="agentSubtitle">—</p>
+                </div>
+              </div>
+              <button class="btn btn-sm" id="agentToggleBtn" type="button">
+                <svg class="icon"><use href="#i-play"></use></svg><span>—</span>
+              </button>
+            </div>
+
+            <div class="agent-summary">
+              <div class="agent-state">
+                <span class="status-dot big" id="agentStateDot"></span>
+                <div>
+                  <strong id="agentStateLabel">—</strong>
+                  <span class="muted" id="agentUptime">—</span>
+                </div>
+              </div>
+              <div class="agent-sessions">
+                <span class="agent-sessions-num" id="agentSessionsCount">0</span>
+                <span class="muted" data-i18n="dashboard.agent.activeSessions">active sessions</span>
+              </div>
+            </div>
+
+            <div class="transport-grid" id="transportGrid"></div>
+            <p class="hint" data-i18n="dashboard.agent.needRunning">The agent must be running to receive connections. Transport engines connect automatically.</p>
+          </article>
+
+          <article class="card connect-card">
+            <div class="card-head">
+              <div class="card-title-wrap">
+                <span class="card-icon accent-cyan"><svg class="icon"><use href="#i-link"></use></svg></span>
+                <div>
+                  <h2 data-i18n="dashboard.connect.title">Connect to a device</h2>
+                  <p class="card-sub" data-i18n="dashboard.connect.subtitle">Open an encrypted SSH session to any online RSSH device</p>
+                </div>
+              </div>
+            </div>
+            <form id="dashConnectForm" class="form-stack" autocomplete="off">
+              <div class="field">
+                <label for="dashTarget" data-i18n="connect.targetLabel">Device ID or alias</label>
+                <input id="dashTarget" list="targetList" dir="ltr" placeholder="482-910-334" required>
+              </div>
+              <div class="field-row">
+                <div class="field">
+                  <label for="dashToken" data-i18n="connect.tokenLabel">Access token</label>
+                  <input id="dashToken" type="password" dir="ltr" data-i18n-placeholder="connect.tokenPlaceholder" placeholder="Target SSH password" autocomplete="new-password">
+                </div>
+                <div class="field">
+                  <label for="dashTransport" data-i18n="connect.transportLabel">Transport</label>
+                  <select id="dashTransport">
+                    <option value="auto" data-i18n="connect.transport.auto">Auto (recommended)</option>
+                    <option value="lan" data-i18n="connect.transport.lan">LAN direct</option>
+                    <option value="cf" data-i18n="connect.transport.cf">Cloudflare</option>
+                    <option value="mqtt" data-i18n="connect.transport.mqtt">MQTT</option>
+                    <option value="nostr" data-i18n="connect.transport.nostr">Nostr</option>
+                  </select>
+                </div>
+              </div>
+              <div class="form-error" id="dashConnectError" hidden></div>
+              <button class="btn btn-primary btn-block" id="dashConnectBtn" type="submit">
+                <svg class="icon"><use href="#i-terminal"></use></svg>
+                <span data-i18n="actions.connect">Connect</span>
+              </button>
+            </form>
+          </article>
+
+          <article class="card logs-card">
+            <div class="card-head">
+              <div class="card-title-wrap">
+                <span class="card-icon accent-amber"><svg class="icon"><use href="#i-clock"></use></svg></span>
+                <div>
+                  <h2 data-i18n="dashboard.logs.title">Live activity</h2>
+                  <p class="card-sub" data-i18n="dashboard.logs.subtitle">Agent and session events update automatically</p>
+                </div>
+              </div>
+              <span class="live-chip"><span class="live-dot"></span><span data-i18n="dashboard.logs.live">Live</span></span>
+            </div>
+            <div class="log-list" id="logList" dir="ltr"></div>
+          </article>
+
+        </div>
+      </section>
+
+      <!-- ============================= TERMINAL ============================= -->
+      <section class="view view-terminal" id="view-terminal">
+        <div class="terminal-shell">
+          <div class="term-tabs">
+            <div class="term-tabs-scroll" id="termTabList"></div>
+            <button class="term-add-btn" id="termNewBtn" type="button" data-i18n-title="terminal.newTabTitle" title="New terminal tab">
+              <svg class="icon"><use href="#i-plus"></use></svg>
+            </button>
+            <div class="term-tabs-spacer"></div>
+            <button class="btn btn-ghost btn-sm" id="termCloseBtn" type="button" hidden>
+              <svg class="icon"><use href="#i-x"></use></svg><span data-i18n="actions.disconnect">Disconnect</span>
+            </button>
+          </div>
+
+          <div class="term-stage" id="termStage">
+            <div class="empty-state" id="termEmpty">
+              <div class="empty-icon"><svg class="icon"><use href="#i-terminal"></use></svg></div>
+              <h3 data-i18n="terminal.empty.title">No open terminal</h3>
+              <p data-i18n="terminal.empty.desc">Connect to an RSSH device to start an encrypted interactive shell. Each tab is an independent session.</p>
+              <button class="btn btn-primary" id="termEmptyConnect" type="button">
+                <svg class="icon"><use href="#i-plus"></use></svg><span data-i18n="actions.newConnection">New connection</span>
+              </button>
+            </div>
+            <div class="term-panes" id="termPanes"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================= FILES ============================= -->
+      <section class="view view-files" id="view-files">
+        <div class="files-layout">
+          <div class="files-toolbar card">
+            <div class="files-toolbar-row">
+              <div class="files-conn-group">
+                <label for="fileConnSelect" data-i18n="files.connectionLabel">Connection</label>
+                <select id="fileConnSelect"></select>
+                <button class="btn btn-secondary btn-sm" id="fileNewConnBtn" type="button">
+                  <svg class="icon"><use href="#i-plus"></use></svg><span data-i18n="actions.newConnection">New connection</span>
+                </button>
+              </div>
+              <div class="files-nav-group">
+                <button class="icon-btn soft" id="fileUpBtn" type="button" data-i18n-title="actions.up" title="Parent folder">
+                  <svg class="icon"><use href="#i-arrow-up"></use></svg>
+                </button>
+                <form class="path-form" id="filePathForm">
+                  <input id="filePathInput" dir="ltr" spellcheck="false" autocomplete="off" data-i18n-placeholder="files.pathPlaceholder" placeholder="/home/user">
+                  <button class="btn btn-secondary btn-sm" type="submit" data-i18n="actions.go">Go</button>
+                </form>
+                <button class="icon-btn soft" id="fileRefreshBtn" type="button" data-i18n-title="actions.refresh" title="Refresh">
+                  <svg class="icon"><use href="#i-refresh"></use></svg>
+                </button>
+                <button class="btn btn-secondary btn-sm" id="fileMkdirBtn" type="button">
+                  <svg class="icon"><use href="#i-folder-plus"></use></svg><span data-i18n="actions.newFolder">New folder</span>
+                </button>
+                <button class="btn btn-primary btn-sm" id="fileUploadBtn" type="button">
+                  <svg class="icon"><use href="#i-upload"></use></svg><span data-i18n="actions.upload">Upload</span>
+                </button>
+                <input type="file" id="fileInput" multiple hidden>
+              </div>
+            </div>
+          </div>
+
+          <div class="transfer-bar card" id="transferBar" hidden>
+            <div class="transfer-info">
+              <span class="spinner"></span>
+              <span id="transferText">—</span>
+              <span class="transfer-percent" id="transferPercent">0%</span>
+            </div>
+            <div class="progress"><div class="progress-fill" id="transferFill"></div></div>
+          </div>
+
+          <div class="card files-card" id="fileDropZone">
+            <div class="drop-overlay" id="dropOverlay">
+              <svg class="icon"><use href="#i-upload"></use></svg>
+              <span data-i18n="files.drop">Drop files to upload</span>
+            </div>
+
+            <div class="empty-state" id="fileEmpty">
+              <div class="empty-icon"><svg class="icon"><use href="#i-folder"></use></svg></div>
+              <h3 id="fileEmptyTitle" data-i18n="files.emptyNoConn.title">No connection selected</h3>
+              <p id="fileEmptyDesc" data-i18n="files.emptyNoConn.desc">Connect to a device to browse and transfer files over SFTP.</p>
+              <button class="btn btn-primary" id="fileEmptyConnect" type="button">
+                <svg class="icon"><use href="#i-plus"></use></svg><span data-i18n="actions.newConnection">New connection</span>
+              </button>
+            </div>
+
+            <div class="files-table-wrap" id="fileTableWrap" hidden>
+              <table class="files-table">
+                <thead>
+                  <tr>
+                    <th data-i18n="files.name">Name</th>
+                    <th class="col-size" data-i18n="files.size">Size</th>
+                    <th class="col-mod" data-i18n="files.modified">Modified</th>
+                    <th class="col-actions" data-i18n="files.actions">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="fileList"></tbody>
+              </table>
+            </div>
+            <div class="files-loading" id="fileLoading" hidden><span class="spinner big"></span></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================= SETTINGS ============================= -->
+      <section class="view" id="view-settings">
+        <form id="settingsForm" class="settings-form" autocomplete="off">
+          <div class="settings-grid">
+
+            <article class="card settings-card">
+              <div class="card-head">
+                <div class="card-title-wrap">
+                  <span class="card-icon accent-indigo"><svg class="icon"><use href="#i-shield"></use></svg></span>
+                  <div>
+                    <h2 data-i18n="settings.identity.title">Identity &amp; access</h2>
+                    <p class="card-sub" data-i18n="settings.identity.desc">Device identity is derived from your Ed25519 key and never changes</p>
+                  </div>
+                </div>
+              </div>
+              <div class="form-stack">
+                <div class="field">
+                  <label for="setAlias" data-i18n="settings.alias">Device alias</label>
+                  <input id="setAlias" dir="ltr" data-i18n-placeholder="settings.aliasPlaceholder" placeholder="board-lab-01" maxlength="63">
+                  <span class="hint" data-i18n="settings.aliasHint">Optional friendly name, usable as alias.rssh when connecting.</span>
+                </div>
+                <div class="field">
+                  <label for="setToken" data-i18n="settings.token">Access token (SSH password)</label>
+                  <div class="input-with-action">
+                    <input id="setToken" type="password" dir="ltr" autocomplete="new-password">
+                    <button class="icon-btn soft reveal-btn" type="button" data-target="setToken" data-i18n-title="actions.show" title="Show">
+                      <svg class="icon"><use href="#i-eye"></use></svg>
+                    </button>
+                  </div>
+                  <span class="hint" data-i18n="settings.tokenHint">Used by remote clients to authenticate to this device.</span>
+                </div>
+                <div class="field">
+                  <label for="setNetKey" data-i18n="settings.netkey">Network key (NetKey)</label>
+                  <div class="input-with-action">
+                    <input id="setNetKey" type="password" dir="ltr" autocomplete="new-password">
+                    <button class="icon-btn soft reveal-btn" type="button" data-target="setNetKey" data-i18n-title="actions.show" title="Show">
+                      <svg class="icon"><use href="#i-eye"></use></svg>
+                    </button>
+                  </div>
+                  <span class="hint" data-i18n="settings.netkeyHint">Shared secret for your devices. Every peer must use the exact same NetKey.</span>
+                </div>
+              </div>
+            </article>
+
+            <article class="card settings-card">
+              <div class="card-head">
+                <div class="card-title-wrap">
+                  <span class="card-icon accent-cyan"><svg class="icon"><use href="#i-globe"></use></svg></span>
+                  <div>
+                    <h2 data-i18n="settings.transports.title">Relay transports</h2>
+                    <p class="card-sub" data-i18n="settings.transports.desc">Zero-config defaults work out of the box; customize for private relays</p>
+                  </div>
+                </div>
+              </div>
+              <div class="form-stack">
+                <div class="field-row">
+                  <div class="field">
+                    <label for="setCfUrl" data-i18n="settings.cfUrl">Cloudflare WSS URL</label>
+                    <input id="setCfUrl" dir="ltr" placeholder="wss://rssh.example.workers.dev">
+                  </div>
+                  <div class="field">
+                    <label for="setCfToken" data-i18n="settings.cfToken">Cloudflare token</label>
+                    <input id="setCfToken" dir="ltr" autocomplete="off">
+                  </div>
+                </div>
+                <div class="field">
+                  <label for="setMqtt" data-i18n="settings.mqtt">MQTT-WSS brokers</label>
+                  <textarea id="setMqtt" dir="ltr" rows="2" spellcheck="false" data-i18n-placeholder="settings.mqttPlaceholder" placeholder="wss://broker.hivemq.com:8884/mqtt"></textarea>
+                  <span class="hint" data-i18n="settings.mqttHint">One URL per line. Empty uses the built-in zero-signup broker.</span>
+                </div>
+                <div class="field">
+                  <label for="setNostr" data-i18n="settings.nostr">Nostr WSS relays</label>
+                  <textarea id="setNostr" dir="ltr" rows="2" spellcheck="false" data-i18n-placeholder="settings.nostrPlaceholder" placeholder="wss://nos.lol"></textarea>
+                  <span class="hint" data-i18n="settings.nostrHint">One URL per line. Empty uses the built-in port-443 relay pool.</span>
+                </div>
+              </div>
+            </article>
+
+            <article class="card settings-card">
+              <div class="card-head">
+                <div class="card-title-wrap">
+                  <span class="card-icon accent-emerald"><svg class="icon"><use href="#i-power"></use></svg></span>
+                  <div>
+                    <h2 data-i18n="settings.startup.title">Startup &amp; background</h2>
+                    <p class="card-sub" data-i18n="settings.startup.desc">Run the host agent and keep RSSH available in the system tray</p>
+                  </div>
+                </div>
+              </div>
+              <div class="toggle-list">
+                <label class="toggle-row">
+                  <span class="toggle-copy">
+                    <strong data-i18n="settings.autoAgent">Start host agent with RSSH</strong>
+                    <span class="hint" data-i18n="settings.autoAgentHint">Immediately accept incoming connections when the app starts.</span>
+                  </span>
+                  <input type="checkbox" id="setAutoAgent" class="switch-input">
+                  <span class="switch"></span>
+                </label>
+                <label class="toggle-row">
+                  <span class="toggle-copy">
+                    <strong data-i18n="settings.launchAtLogin">Launch at login</strong>
+                    <span class="hint" data-i18n="settings.launchAtLoginHint">Start minimized in the system tray when you sign in to your computer.</span>
+                  </span>
+                  <input type="checkbox" id="setLaunchAtLogin" class="switch-input">
+                  <span class="switch"></span>
+                </label>
+              </div>
+              <div class="settings-save-row">
+                <span class="form-error" id="settingsError" hidden></span>
+                <span class="save-ok" id="settingsOk" hidden><svg class="icon"><use href="#i-check"></use></svg><span data-i18n="settings.saved">Saved</span></span>
+                <button class="btn btn-primary" id="settingsSaveBtn" type="submit">
+                  <span data-i18n="actions.save">Save changes</span>
+                </button>
+              </div>
+            </article>
+
+            <article class="card settings-card">
+              <div class="card-head">
+                <div class="card-title-wrap">
+                  <span class="card-icon accent-amber"><svg class="icon"><use href="#i-key"></use></svg></span>
+                  <div>
+                    <h2 data-i18n="settings.keys.title">Authorized SSH keys</h2>
+                    <p class="card-sub" data-i18n="settings.keys.desc">Public keys allowed to log in without the access token</p>
+                  </div>
+                </div>
+              </div>
+              <div class="list-box" id="keysList"></div>
+              <div class="field">
+                <label for="newKeyInput" data-i18n="settings.keys.addLabel">Add public key</label>
+                <textarea id="newKeyInput" dir="ltr" rows="2" spellcheck="false" data-i18n-placeholder="settings.keys.addPlaceholder" placeholder="ssh-ed25519 AAAA... user@host"></textarea>
+              </div>
+              <div class="card-actions">
+                <button class="btn btn-secondary" id="addKeyBtn" type="button">
+                  <svg class="icon"><use href="#i-plus"></use></svg><span data-i18n="settings.keys.addBtn">Add key</span>
+                </button>
+              </div>
+            </article>
+
+            <article class="card settings-card">
+              <div class="card-head">
+                <div class="card-title-wrap">
+                  <span class="card-icon accent-rose"><svg class="icon"><use href="#i-lock"></use></svg></span>
+                  <div>
+                    <h2 data-i18n="settings.known.title">Trusted devices</h2>
+                    <p class="card-sub" data-i18n="settings.known.desc">Trust-on-first-use pinned Ed25519 keys of devices you connected to</p>
+                  </div>
+                </div>
+              </div>
+              <div class="list-box" id="knownList"></div>
+            </article>
+
+            <article class="card settings-card about-card">
+              <div class="card-head">
+                <div class="card-title-wrap">
+                  <span class="card-icon accent-slate"><svg class="icon"><use href="#i-info"></use></svg></span>
+                  <div>
+                    <h2 data-i18n="settings.about.title">About &amp; data</h2>
+                    <p class="card-sub" data-i18n="settings.about.desc">Local state and application lifecycle</p>
+                  </div>
+                </div>
+              </div>
+              <div class="about-grid">
+                <div class="about-item">
+                  <span class="field-label" data-i18n="settings.about.version">Version</span>
+                  <span id="aboutVersion">—</span>
+                </div>
+                <div class="about-item">
+                  <span class="field-label" data-i18n="settings.about.platform">Platform</span>
+                  <span id="aboutPlatform" dir="ltr">—</span>
+                </div>
+                <div class="about-item wide">
+                  <span class="field-label" data-i18n="settings.about.configDir">Data directory</span>
+                  <code id="aboutConfigDir" dir="ltr">—</code>
+                </div>
+              </div>
+              <div class="card-actions spread">
+                <span class="hint" data-i18n="settings.about.quitHint">Quitting stops the host agent and closes all active sessions.</span>
+                <button class="btn btn-danger" id="quitBtn" type="button">
+                  <svg class="icon"><use href="#i-power"></use></svg><span data-i18n="actions.quit">Quit RSSH</span>
+                </button>
+              </div>
+            </article>
+
+          </div>
+        </form>
+      </section>
+
+    </div>
+  </main>
+</div>
+
+<datalist id="targetList"></datalist>
+
+<!-- Connect modal -->
+<dialog class="modal" id="connectModal">
+  <form id="connectForm" class="modal-card" autocomplete="off">
+    <div class="modal-head">
+      <div>
+        <h3 data-i18n="connect.modalTitle">New connection</h3>
+        <p class="muted" data-i18n="connect.modalSubtitle">Open an encrypted SSH session over the RSSH mesh</p>
+      </div>
+      <button class="icon-btn" type="button" data-close-dialog="connectModal" data-i18n-title="actions.close" title="Close">
+        <svg class="icon"><use href="#i-x"></use></svg>
+      </button>
+    </div>
+    <div class="modal-body form-stack">
+      <div class="field">
+        <label for="modalTarget" data-i18n="connect.targetLabel">Device ID or alias</label>
+        <input id="modalTarget" list="targetList" dir="ltr" placeholder="482-910-334" required>
+      </div>
+      <div class="field">
+        <label for="modalToken" data-i18n="connect.tokenLabel">Access token</label>
+        <input id="modalToken" type="password" dir="ltr" data-i18n-placeholder="connect.tokenPlaceholder" placeholder="Target SSH password" autocomplete="new-password">
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label for="modalTransport" data-i18n="connect.transportLabel">Transport</label>
+          <select id="modalTransport">
+            <option value="auto" data-i18n="connect.transport.auto">Auto (recommended)</option>
+            <option value="lan" data-i18n="connect.transport.lan">LAN direct</option>
+            <option value="cf" data-i18n="connect.transport.cf">Cloudflare</option>
+            <option value="mqtt" data-i18n="connect.transport.mqtt">MQTT</option>
+            <option value="nostr" data-i18n="connect.transport.nostr">Nostr</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="modalCommand" data-i18n="connect.commandLabel">Startup command (optional)</label>
+          <input id="modalCommand" dir="ltr" data-i18n-placeholder="connect.commandPlaceholder" placeholder="e.g. htop">
+        </div>
+      </div>
+      <div class="form-error" id="modalConnectError" hidden></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" type="button" data-close-dialog="connectModal" data-i18n="actions.cancel">Cancel</button>
+      <button class="btn btn-primary" id="modalConnectBtn" type="submit">
+        <span class="btn-label" data-i18n="actions.connect">Connect</span>
+        <span class="spinner btn-spinner"></span>
+      </button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Generic prompt modal -->
+<dialog class="modal modal-sm" id="promptModal">
+  <form id="promptForm" class="modal-card" autocomplete="off">
+    <div class="modal-head">
+      <h3 id="promptTitle">—</h3>
+      <button class="icon-btn" type="button" data-close-dialog="promptModal" data-i18n-title="actions.close" title="Close">
+        <svg class="icon"><use href="#i-x"></use></svg>
+      </button>
+    </div>
+    <div class="modal-body form-stack">
+      <div class="field">
+        <label for="promptInput" id="promptLabel">—</label>
+        <input id="promptInput" dir="ltr" spellcheck="false">
+      </div>
+      <div class="form-error" id="promptError" hidden></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" type="button" data-close-dialog="promptModal" data-i18n="actions.cancel">Cancel</button>
+      <button class="btn btn-primary" id="promptConfirmBtn" type="submit" data-i18n="actions.confirm">Confirm</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Generic confirm modal -->
+<dialog class="modal modal-sm" id="confirmModal">
+  <form id="confirmForm" class="modal-card">
+    <div class="modal-head">
+      <h3 id="confirmTitle">—</h3>
+      <button class="icon-btn" type="button" data-close-dialog="confirmModal" data-i18n-title="actions.close" title="Close">
+        <svg class="icon"><use href="#i-x"></use></svg>
+      </button>
+    </div>
+    <div class="modal-body">
+      <p id="confirmMessage" class="confirm-message">—</p>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" type="button" data-close-dialog="confirmModal" data-i18n="actions.cancel">Cancel</button>
+      <button class="btn btn-primary" id="confirmOkBtn" type="submit">Confirm</button>
+    </div>
+  </form>
+</dialog>
+
+<div class="toast-stack" id="toastStack"></div>
+
+<!-- Token gate (opened without a launch token) -->
+<div class="gate" id="tokenGate" hidden>
+  <div class="gate-card card">
+    <div class="brand-mark large"><svg><use href="#i-lock"></use></svg></div>
+    <h2 data-i18n="gate.title">Reopen RSSH from the tray</h2>
+    <p data-i18n="gate.desc">This dashboard needs the one-time launch token. Open “Dashboard” from the RSSH tray menu, or start RSSH again from the application.</p>
+  </div>
+</div>
+
+<script src="/vendor/xterm.js"></script>
+<script src="/vendor/addon-fit.js"></script>
+<script src="/i18n.js"></script>
+<script src="/app.js"></script>
+</body>
+</html>

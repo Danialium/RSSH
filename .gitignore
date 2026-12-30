@@ -9,6 +9,7 @@ target/
 dist/
 build/
 bin/
+cmd/rssh-installer/payload/*.zip
 *.exe
 *.dll
 *.so

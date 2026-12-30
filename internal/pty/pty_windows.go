@@ -77,8 +77,18 @@ func Start(commandLine string, cols, rows uint16, env []string, workDir string) 
 	if err := procCreatePseudoConsole.Find(); err != nil {
 		return nil, fmt.Errorf("Windows ConPTY unavailable on this OS build: %w", err)
 	}
-	if strings.TrimSpace(commandLine) == "" {
+	trimmed := strings.TrimSpace(commandLine)
+	if trimmed == "" {
 		commandLine = DefaultShell()
+	} else {
+		// CreateProcessW expects an executable as the first token. Run one-shot
+		// commands through the platform shell just like the non-PTY exec path.
+		cmd := ExecShellCommand(trimmed)
+		parts := make([]string, 0, len(cmd.Args))
+		for _, a := range cmd.Args {
+			parts = append(parts, syscall.EscapeArg(a))
+		}
+		commandLine = strings.Join(parts, " ")
 	}
 
 	var ptyInRead, ptyInWrite syscall.Handle

@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=RSSH
+Name[fa]=RSSH
+GenericName=Remote SSH
+GenericName[fa]=SSH از راه دور
+Comment=Encrypted remote SSH, file transfer and terminal without public IP
+Comment[fa]=اتصال امن SSH، انتقال فایل و ترمینال بدون آی‌پی عمومی
+Exec=rssh-ui
+Icon=rssh
+Terminal=false
+Categories=Network;RemoteAccess;
+Keywords=ssh;remote;scp;sftp;rssh;
+StartupNotify=false

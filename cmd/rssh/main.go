@@ -17,6 +17,7 @@ import (
 	"rssh/internal/identity"
 	"rssh/internal/sshd"
 	"rssh/internal/transport"
+	"rssh/internal/uiapp"
 )
 
 const version = "1.0.0"
@@ -47,6 +48,8 @@ func main() {
 		runConfig(args)
 	case "relay":
 		runRelay(args)
+	case "ui", "gui", "dashboard":
+		runUI(args)
 	case "version", "-v", "--version":
 		fmt.Printf("rssh v%s (%s/%s)\n", version, runtime.GOOS, runtime.GOARCH)
 	case "help", "-h", "--help":
@@ -74,6 +77,7 @@ Usage:
   rssh dial [flags] <ID>            OpenSSH ProxyCommand helper (pipes stdin/stdout over E2EE)
   rssh config [flags]               Save Cloudflare URL, Network Key, Alias, or Authorized Keys
   rssh id                           Display this machine's 9-digit Device ID & Access Token
+  rssh ui [flags]                   Open the bilingual GUI dashboard (tray + background agent)
   rssh relay --listen :8080         Run optional self-hosted WebSocket relay (Cloudflare-compatible)
 
 Free High-Speed Transports (--transport auto|lan|cf|mqtt|nostr):
@@ -613,6 +617,38 @@ func runConfig(args []string) {
 	}
 
 	runInfo([]string{"--dir", store.Dir})
+}
+
+func runUI(args []string) {
+	fs := flag.NewFlagSet("ui", flag.ExitOnError)
+	dir := fs.String("dir", "", "State directory (default ~/.rssh)")
+	tp := fs.String("transport", "auto", "Agent transport engine: auto|lan|cf|mqtt|nostr")
+	noAuth := fs.Bool("no-auth", false, "Agent skips SSH password auth (rely strictly on NetKey + E2EE)")
+	listen := fs.String("listen", "127.0.0.1:0", "Local dashboard listen address (loopback only)")
+	noTray := fs.Bool("no-tray", false, "Do not run the system tray icon")
+	noBrowser := fs.Bool("no-browser", false, "Do not open the dashboard in the default browser")
+	minimized := fs.Bool("minimized", false, "Start in the background without opening the browser")
+	_ = fs.Parse(args)
+
+	store, err := identity.LoadOrInit(*dir)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "Error loading identity: %v\n", err)
+		os.Exit(1)
+	}
+	if err := uiapp.Run(uiapp.Options{
+		Store:         store,
+		Version:       version,
+		Transport:     *tp,
+		NoAuth:        *noAuth,
+		Listen:        *listen,
+		NoTray:        *noTray,
+		NoBrowser:     *noBrowser,
+		Minimized:     *minimized,
+		AutostartArgs: []string{"ui"},
+	}); err != nil {
+		fmt.Fprintf(os.Stderr, "RSSH UI error: %v\n", err)
+		os.Exit(1)
+	}
 }
 
 func runRelay(args []string) {

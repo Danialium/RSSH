@@ -220,6 +220,30 @@ func (s *Store) loadKnownDevices() error {
 	return json.Unmarshal(b, &s.knownDevices)
 }
 
+// KnownDevices returns a copy of pinned device IDs and their Ed25519 public keys.
+func (s *Store) KnownDevices() map[string]string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := make(map[string]string, len(s.knownDevices))
+	for k, v := range s.knownDevices {
+		out[k] = v
+	}
+	return out
+}
+
+// ForgetKnownDevice removes a pinned device key (TOFU reset).
+func (s *Store) ForgetKnownDevice(id string) error {
+	norm := NormalizeID(id)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	delete(s.knownDevices, norm)
+	b, err := json.MarshalIndent(s.knownDevices, "", "  ")
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(s.knownDevicesPath(), b, 0600)
+}
+
 // VerifyOrPinDevice enforces Trust-On-First-Use (TOFU) public-key pinning for target device IDs.
 func (s *Store) VerifyOrPinDevice(targetID string, remotePub ed25519.PublicKey, trustNew bool) error {
 	norm := NormalizeID(targetID)

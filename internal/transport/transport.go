@@ -200,6 +200,17 @@ func (h *HostHub) StatusSummary() string {
 	return strings.Join(parts, " | ")
 }
 
+// StatusMap returns a copy of the live per-engine transport statuses.
+func (h *HostHub) StatusMap() map[string]string {
+	h.statusMu.RLock()
+	defer h.statusMu.RUnlock()
+	out := make(map[string]string, len(h.statuses))
+	for k, v := range h.statuses {
+		out[k] = v
+	}
+	return out
+}
+
 func (h *HostHub) Close() error {
 	select {
 	case <-h.closed:

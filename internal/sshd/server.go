@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 
 	"golang.org/x/crypto/ssh"
 
@@ -276,19 +277,7 @@ func (s *Server) handleSessionChannel(newCh ssh.NewChannel) {
 					_ = req.Reply(true, nil)
 				}
 
-				go func() {
-					defer sess.Close()
-					// Input from SSH client -> PTY master
-					go func() {
-						_, _ = io.Copy(sess, ch)
-					}()
-					// Output from PTY master -> SSH client
-					_, _ = io.Copy(ch, sess)
-					code := sess.Wait()
-					sendExitStatus(code)
-					_ = ch.CloseWrite()
-					_ = ch.Close()
-				}()
+				go pumpPTYSession(ch, sess, sendExitStatus)
 			} else {
 				cmd := pty.ExecShellCommand(pty.DefaultShell())
 				if homeDir != "" {
@@ -357,14 +346,7 @@ func (s *Server) handleSessionChannel(newCh ssh.NewChannel) {
 				if req.WantReply {
 					_ = req.Reply(true, nil)
 				}
-				go func() {
-					defer sess.Close()
-					go func() { _, _ = io.Copy(sess, ch) }()
-					_, _ = io.Copy(ch, sess)
-					sendExitStatus(sess.Wait())
-					_ = ch.CloseWrite()
-					_ = ch.Close()
-				}()
+				go pumpPTYSession(ch, sess, sendExitStatus)
 			} else {
 				cmd := pty.ExecShellCommand(msg.Command)
 				if homeDir != "" {
@@ -621,4 +603,25 @@ func pipeBidirectional(a, b net.Conn) {
 		_ = a.Close()
 	}()
 	wg.Wait()
+}
+
+// pumpPTYSession bridges an SSH channel and a native pseudo-terminal until the
+// child process exits. ConPTY output pipes can remain open after process exit
+// until the pseudo-console is closed, so we drain briefly and then tear down.
+func pumpPTYSession(ch ssh.Channel, sess pty.Session, sendExitStatus func(int)) {
+	defer sess.Close()
+	go func() { _, _ = io.Copy(sess, ch) }()
+	copyDone := make(chan struct{})
+	go func() {
+		_, _ = io.Copy(ch, sess)
+		close(copyDone)
+	}()
+	code := sess.Wait()
+	select {
+	case <-copyDone:
+	case <-time.After(150 * time.Millisecond):
+	}
+	sendExitStatus(code)
+	_ = ch.CloseWrite()
+	_ = ch.Close()
 }

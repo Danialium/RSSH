@@ -43,8 +43,9 @@ type Conn struct {
 	br       *bufio.Reader
 	isClient bool
 
-	readMu  sync.Mutex
-	writeMu sync.Mutex
+	readMu      sync.Mutex
+	writeMu     sync.Mutex
+	writeClosed bool
 }
 
 // Dial connects to a ws:// or wss:// endpoint (respecting HTTP_PROXY/HTTPS_PROXY if set).
@@ -300,6 +301,12 @@ func (c *Conn) WriteText(text string) error {
 func (c *Conn) WriteFrame(opcode byte, payload []byte) error {
 	c.writeMu.Lock()
 	defer c.writeMu.Unlock()
+	if c.writeClosed {
+		return errors.New("ws: close frame already sent")
+	}
+	if opcode == OpClose {
+		c.writeClosed = true
+	}
 
 	length := len(payload)
 	hdr := make([]byte, 0, 14)
