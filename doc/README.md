@@ -101,5 +101,7 @@ flowchart LR
    مقایسه مهندسی `Rust`، `Go` و `C` با تمرکز ویژه بر مصرف رم و حجم باینری روی بردهای امبدد، طراحی قاب‌بندی پروتکل باینری (`Wire Protocol`)، ساختار پیشنهادی مخزن کد و برنامه اجرایی سه‌فازی از نسخه اولیه (`MVP`) تا نسخه کامل صنعتی.
 5. **سند [05-serverless-and-free-tier-options.md](./05-serverless-and-free-tier-options.md) — پیش‌نیازها و راهکارهای کاملاً رایگان بدون خرید سرور (گوگل، کلودفلر و P2P)**:
    بررسی دقیق استفاده از سرویس‌های رایگان گوگل (`Google STUN`، `Firebase Spark`، `Cloud Run`)، قابلیت خواب زمستانی `WebSocket` در پلن رایگان `Cloudflare Durable Objects` و شبکه‌های عمومی رایگان `Iroh / DHT` بدون نیاز به کارت اعتباری یا سرور مجازی.
+6. **سند [06-multi-transport-free-architecture.md](./06-multi-transport-free-architecture.md) — نتایج بنچمارک عملی شبکه و معماری نهایی سه‌موتوره رایگان**:
+   گزارش تست زنده تاخیر و دسترس‌پذیری روی شبکه واقعی و طراحی دقیق سه موتور منتخب برنامه نهایی (`Direct LAN/P2P`، `Cloudflare Hibernated WSS :443` با پینگ ۱۰۴ میلی‌ثانیه و `Zero-Signup Binary MQTT-WSS / Port-443 Pool` با پینگ ۱۱۸ میلی‌ثانیه و مخفی‌سازی رمزنگاری‌شده کانال).
 
 </div>
